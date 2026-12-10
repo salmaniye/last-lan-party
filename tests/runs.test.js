@@ -4,7 +4,10 @@ import { begin, move } from '../src/campaign.js';
 import { routeCost } from '../src/chapters.js';
 
 const act = (s, type, extra) => move(s, { type, ...extra });
-const net = address => address.split('.').slice(0, 3).join('.');
+const net = (address, cidr) => {
+  const octets = address.split('.').map(Number);
+  return [...octets.slice(0, 3), Math.floor(octets[3] / 2 ** (32 - cidr))].join('.');
+};
 
 test('seeds reproduce the whole run; replay generates a different run', () => {
   const a = begin(1234);
@@ -19,14 +22,18 @@ test('seeds reproduce the whole run; replay generates a different run', () => {
 test('generated subnet, area and route puzzles have exactly one valid choice', () => {
   const brokenPositions = new Set();
   const cheapestRoutes = new Set();
+  const masks = new Set();
   for (let seed = 0; seed < 512; seed++) {
     const s = begin(seed);
-    const { devices, options, area, routes } = s.layout;
+    const { devices, options, area, routes, cidr } = s.layout;
+    assert.ok([26, 27, 28].includes(cidr));
+    masks.add(cidr);
     const host = devices.find(d => d.id === 'host');
-    const broken = devices.filter(d => net(d.address) !== net(host.address));
+    const broken = devices.filter(d => net(d.address, cidr) !== net(host.address, cidr));
     assert.equal(broken.length, 1, `seed ${seed}`);
     brokenPositions.add(devices.indexOf(broken[0]));
-    assert.equal(options.filter(ip => net(ip) === net(host.address) && !devices.some(d => d.address === ip)).length, 1);
+    assert.equal(net(broken[0].address, 24), net(host.address, 24));
+    assert.equal(options.filter(ip => net(ip, cidr) === net(host.address, cidr) && !devices.some(d => d.address === ip)).length, 1);
     assert.equal(area.choices.filter(choice => choice.detail === area.target).length, 1);
     const cheapest = Math.min(...routes.map(routeCost));
     const winners = routes.filter(route => routeCost(route) === cheapest);
@@ -35,6 +42,7 @@ test('generated subnet, area and route puzzles have exactly one valid choice', (
   }
   assert.ok(brokenPositions.size > 1);
   assert.ok(cheapestRoutes.size > 1);
+  assert.equal(masks.size, 3);
 });
 
 test('wrong answers blow fuses, hints do not, and a failed run locks until replay', () => {

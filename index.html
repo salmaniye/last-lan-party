@@ -21,9 +21,8 @@
         <p class="menu-objective">Get the old network back online and meet your friends at spawn.</p>
         <div class="actions menu-actions">
           <button type="button" class="button" id="start-game" hidden>Start LAN Party</button>
-          <span class="label">3 chapters + boss · 3 fuses · Optional timer</span>
         </div>
-        <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse and cost 50 points; hints only lower your score.</p>
+        <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse and cost 50 points. Faster correct answers score higher.</p>
         <details id="menu-board" class="menu-board" hidden>
           <summary>View Leaderboard</summary>
           <p id="menu-board-status" role="status"></p>
@@ -42,6 +41,7 @@
     </section>
     <section class="campaign" id="campaign" aria-label="Campaign progress" hidden>
       <div class="run-bar label"><span id="run-seed"></span><span id="run-penalty"></span><span id="run-fuses" role="status"></span></div>
+      <p id="answer-timer" class="label" role="timer" aria-live="off" hidden></p>
       <ol id="chapters" class="chapters" role="list"></ol>
     </section>
     <section class="console" id="game-console" aria-labelledby="chapter-title" hidden>

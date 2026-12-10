@@ -18,10 +18,14 @@ export function makeLayout(seed) {
   };
 
   const segment = seed % 250 + 1;
-  const wrongSegment = (segment + pick(249)) % 250 + 1;
   const prefix = `192.168.${segment}`;
-  const wrongPrefix = `192.168.${wrongSegment}`;
-  const [hostOctet, friendOctet, cousinOctet, fixOctet] = shuffle(Array.from({ length: 20 }, (_, i) => i + 10));
+  const cidr = 26 + pick(3);
+  const blockSize = 2 ** (32 - cidr);
+  const block = pick(256 / blockSize);
+  const network = block * blockSize;
+  const adjacent = (block ^ 1) * blockSize;
+  const [hostOctet, friendOctet, cousinOctet, fixOctet] = shuffle(Array.from({ length: blockSize - 2 }, (_, i) => network + i + 1));
+  const offSubnet = octet => adjacent + octet - network;
   const brokenId = pick(2) === 0 ? 'friend' : 'cousin';
   const fixed = `${prefix}.${fixOctet}`;
   const targetArea = pick(8);
@@ -37,19 +41,19 @@ export function makeLayout(seed) {
   }));
   const vlan = (segment % 8 + 1) * 10;
   const oldVlan = vlan + 10;
-  const oldAddress = `${prefix}.99`;
+  const oldAddress = `${prefix}.${offSubnet(fixOctet)}`;
   const rooms = {
     basement: { target: vlan, oldVlan, options: shuffle([vlan, oldVlan, vlan + 20]), memory: 'The half-built roller coaster' },
     server: { target: `${prefix}.${hostOctet}`, oldAddress, options: shuffle([`${prefix}.${hostOctet}`, oldAddress, `${prefix}.${friendOctet}`]), memory: 'The sign nobody will admit they wrote' },
   };
   return {
-    rooms, prefix, brokenId, fixed,
+    rooms, prefix, cidr, network, blockSize, brokenId, fixed,
     devices: shuffle([
       { id: 'host', name: 'Your laptop', address: `${prefix}.${hostOctet}` },
-      { id: 'friend', name: 'Friend’s laptop', address: `${brokenId === 'friend' ? wrongPrefix : prefix}.${friendOctet}` },
-      { id: 'cousin', name: 'Cousin’s laptop', address: `${brokenId === 'cousin' ? wrongPrefix : prefix}.${cousinOctet}` },
+      { id: 'friend', name: 'Friend’s laptop', address: `${prefix}.${brokenId === 'friend' ? offSubnet(friendOctet) : friendOctet}` },
+      { id: 'cousin', name: 'Cousin’s laptop', address: `${prefix}.${brokenId === 'cousin' ? offSubnet(cousinOctet) : cousinOctet}` },
     ]),
-    options: shuffle([fixed, `${wrongPrefix}.${fixOctet}`, `${prefix}.${hostOctet}`]),
+    options: shuffle([fixed, `${prefix}.${offSubnet(fixOctet)}`, `${prefix}.${hostOctet}`]),
     area: { target: `0.0.0.${targetArea}`, choices },
     routes,
     boss: {

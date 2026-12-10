@@ -6,7 +6,7 @@ export const WRONG_ANSWER_POINTS = 50;
 export const RUSH_MS = 15_000;
 export function begin(seed = Math.floor(Math.random() * 4294967296)) {
   seed >>>= 0;
-  return { seed, layout: makeLayout(seed), fuses: FUSES, level: 0, phase: 'diagnose', results: [], penalty: 0, hinted: false, feedback: '' };
+  return { seed, layout: makeLayout(seed), fuses: FUSES, level: 0, phase: 'diagnose', results: [], penalty: 0, timePenalty: 0, hinted: false, feedback: '' };
 }
 
 const chapterScore = state => state.hinted ? 75 : 100;
@@ -18,7 +18,19 @@ function mistake(state, feedback, wrongAnswer = true) {
     phase: fuses === 0 ? 'failed' : state.phase };
 }
 
+export const isAnswerPhase = phase => ['diagnose', 'repair', 'room-puzzle', 'question', 'join', 'outage'].includes(phase);
+export function answerTimePenalty(ms) {
+  return Number.isFinite(ms) ? Math.min(5, Math.max(0, Math.floor((ms - 5_000) / 5_000))) : 0;
+}
+
 export function move(state, action) {
+  const next = advance(state, action);
+  if (!isAnswerPhase(state.phase) || next.phase === state.phase || next.fuses !== state.fuses || action.type === 'replay') return next;
+  const timePenalty = state.timePenalty + answerTimePenalty(action.elapsedMs);
+  return next.phase === 'finished' ? { ...next, timePenalty, score: Math.max(0, next.score - timePenalty) } : { ...next, timePenalty };
+}
+
+function advance(state, action) {
   if (action.type === 'replay') return begin((state.seed + 1) >>> 0);
   if (state.phase === 'failed' || state.phase === 'finished') return state;
   if (state.phase === 'room-select') {
@@ -69,7 +81,7 @@ export function move(state, action) {
   }
   if (action.type === 'hint') {
     const feedback = level === 0
-      ? `On this /24 LAN the first three numbers must match ${layout.prefix}. The last number can’t already be in use.`
+      ? `A /${layout.cidr} uses blocks of ${layout.blockSize}. The host subnet is ${layout.prefix}.${layout.network}/${layout.cidr}; usable last octets are ${layout.network + 1}–${layout.network + layout.blockSize - 2}.`
       : state.phase === 'ping' ? 'Check whether the host replies before trying to join.'
       : state.phase === 'join' ? 'Use the Host row’s virtual IP, not the address of your friend or the home LAN.' : chapters[level].hint;
     return { ...state, hinted: true, feedback };
@@ -79,7 +91,7 @@ export function move(state, action) {
     if (layout.devices.some(device => device.id === action.id)) return mistake(state, 'That laptop is already on the host’s subnet.');
   }
   if (state.phase === 'repair' && action.type === 'address' && layout.options.includes(action.address)) {
-    if (!action.address.startsWith(`${layout.prefix}.`)) return mistake(state, 'That address is still on a different subnet.');
+    if (Math.floor(Number(action.address.split('.').at(-1)) / layout.blockSize) * layout.blockSize !== layout.network) return mistake(state, 'That address is still on a different subnet.');
     if (action.address !== layout.fixed) return mistake(state, 'That address is already in use. Two laptops can’t share it.');
     return { ...clear(state), address: action.address };
   }

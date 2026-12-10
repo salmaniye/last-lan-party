@@ -1,5 +1,5 @@
 import './style.css';
-import { begin, move, FUSES, RUSH_MS } from './campaign.js';
+import { begin, move, FUSES, RUSH_MS, isAnswerPhase, answerTimePenalty } from './campaign.js';
 import { chapters, routeCost } from './chapters.js';
 import { connectLeaderboard } from './leaderboard.js';
 
@@ -16,6 +16,21 @@ let state = begin(/^\d{1,10}$/.test(seed ?? '') && Number(seed) <= 0xffffffff ? 
 let run = 0;
 let rushDeadline = 0;
 let rushClock;
+let answerStarted = 0;
+let answerClock;
+const answerTimer = $('answer-timer');
+function syncAnswerClock() {
+  clearInterval(answerClock);
+  answerTimer.hidden = !isAnswerPhase(state.phase);
+  if (answerTimer.hidden) return;
+  answerStarted = performance.now();
+  const tick = () => {
+    const ms = performance.now() - answerStarted;
+    answerTimer.textContent = `ANSWER TIME ${Math.floor(ms / 1000)}s · −${answerTimePenalty(ms)} PTS IF CORRECT NOW`;
+  };
+  tick();
+  answerClock = setInterval(tick, 250);
+}
 
 function updateRun() {
   $('run-seed').textContent = `RUN #${state.seed}`;
@@ -66,7 +81,7 @@ function renderLan(cleared) {
       ? button('', { type: 'device', id: device.id }) : text('div', '');
     tile.className = `device${broken && state.phase === 'repair' ? ' offline selected' : ''}`;
     tile.append(icon('laptop-icon'), text('span', device.name),
-      text('span', `${broken && cleared ? state.address : device.address}/24`, 'data'),
+      text('span', `${broken && cleared ? state.address : device.address}/${state.layout.cidr}`, 'data'),
       text('span', device.id === 'host' ? 'Hosting' : cleared ? 'Joined' : broken && state.phase === 'repair' ? 'Can’t join' : 'Client', 'device-status'));
     return tile;
   });
@@ -225,7 +240,7 @@ function renderPhase() {
     renderRoom();
   } else if (cleared) {
     $('step').textContent = `Chapter cleared · ${state.results[level]} / 100`;
-    $('details').textContent = level === 0 ? `The replacement address is unused and on ${state.layout.prefix}.0/24.`
+    $('details').textContent = level === 0 ? `The replacement address is unused and on ${state.layout.prefix}.${state.layout.network}/${state.layout.cidr}.`
       : level === 1 ? `Both ends use area ID ${state.layout.area.target}. The routers can now exchange routes.`
       : `Lowest total cost: ${routeCost(state.route)}. The local crew is in. One more friend is trying to join over the virtual LAN.`;
     actions.append(button(level === 0 ? 'Explore the other wing' : level === 2 ? 'Open the buddy list' : `Continue to chapter ${level + 2}`, { type: 'next' }));
@@ -237,7 +252,7 @@ function renderPhase() {
     renderBoss(phase);
   } else if (phase === 'diagnose') {
     $('step').textContent = 'Pick the laptop to fix';
-    $('details').textContent = 'Compare the three addresses with the host’s address.';
+    $('details').textContent = `Use the host’s /${state.layout.cidr} mask to find which laptop is on a different network.`;
   } else if (phase === 'repair') {
     $('step').textContent = 'Choose a replacement IP';
     $('details').textContent = 'Pick an unused address on the same subnet as your laptop.';
@@ -266,6 +281,7 @@ function renderPhase() {
   $('chapter-scores').replaceChildren(...(finished ? [
     ...state.results.map((points, index) => text('li', `${chapters[index].topic}: ${points} / 100`)),
     text('li', `Wrong answer penalty: −${state.penalty} points`),
+    text('li', `Answer time penalty: −${state.timePenalty} points`),
   ] : []));
   $('leaderboard').hidden = !finished || !board;
 }
@@ -310,7 +326,8 @@ function dispatch(action) {
   const previous = state.phase;
   const wasRushing = state.rushing;
   if (action.type !== 'replay' && rushDeadline && performance.now() >= rushDeadline) action = { type: 'timeout' };
-  state = move(state, action);
+  state = move(state, { ...action, elapsedMs: performance.now() - answerStarted });
+  if (previous !== state.phase || action.type === 'replay') syncAnswerClock();
   if (previous !== state.phase || wasRushing !== state.rushing || action.type === 'replay') {
     renderPhase();
     (state.phase === 'finished' ? $('memory-title') : $('step')).focus();
@@ -380,6 +397,7 @@ start.addEventListener('click', () => {
   updateRun();
   renderPhase();
   renderFeedback();
+  syncAnswerClock();
   $('start-menu').hidden = true;
   $('campaign').hidden = false;
   $('game-console').hidden = false;
