@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+.hermes/
+node_modules/
+dist/
+supabase/.branches/
+supabase/.temp/
