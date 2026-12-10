@@ -1,6 +1,6 @@
 # The Last LAN Party
 
-A three-chapter browser campaign about getting the old Minecraft crew back online. Repair a laptop’s IPv4 subnet, match OSPF area IDs on a shared link, and choose the route with the lowest total cost. The network is fictional, the OSPF puzzles simplify the protocol, and no Minecraft installation is required.
+A browser campaign about getting the old Minecraft crew back online. Repair a laptop’s IPv4 subnet, match OSPF area IDs, and choose the route with the lowest total cost. Then open a Hamachi-inspired buddy list: ping the host, join by virtual IP, and reroute around a failed attic link. The 15-second boss rush is optional; timing out costs a fuse and, if you have another fuse left, you can retry untimed. The network is simulated and neither Minecraft nor Hamachi is required.
 
 Each run generates new addresses, OSPF area IDs, and route costs. You have three fuses shared across the campaign; an incorrect choice burns one, and the third ends the run. Hints cost 25 chapter points once per chapter but do not burn a fuse. Your final score is the rounded average (out of 100). Roll a new run after winning or losing; share the URL with its `seed` to let someone try the same network from the start.
 

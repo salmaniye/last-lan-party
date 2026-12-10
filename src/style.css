@@ -67,3 +67,30 @@ button.route:hover { border-color: var(--green); background: #2d3c29; }
   .router { grid-template-columns: 1fr; }
   .router .data { grid-column: 1; }
 }
+.buddy-window { border: 1px solid #66789b; background: #192231; color: #eff2fc; box-shadow: 3px 3px #10151b; }
+.buddy-bar { background: #293d67; padding: .45rem .65rem; font: 700 .8rem ui-monospace, monospace; }
+.buddy-list { list-style: none; margin: 0; padding: .35rem .65rem; }
+.buddy-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; padding: .25rem 0; font-size: .86rem; }
+.buddy-row .label { margin-left: auto; color: #d0def7; }
+.buddy-dot { width: .65rem; height: .65rem; border-radius: 50%; background: #bde388; box-shadow: 0 0 .5rem #bde38880; }
+.relayed .buddy-dot { background: #8abaff; box-shadow: 0 0 .5rem #8abaff80; }
+.offline .buddy-dot { background: #f7bd80; box-shadow: none; }
+.console-body .buddy-chat, .postcard-chat { color: #d9e6fc; padding: .5rem .65rem; background: #151d2a; font: .82rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.postcard-chat { margin: .75rem 0; }
+.ping-result { position: relative; margin-top: .75rem; border: 1px solid var(--line); padding: .5rem .65rem .75rem; display: grid; font-size: .9rem; overflow: hidden; }
+.ping-result strong { color: var(--green); }
+.route-path { position: relative; }
+.echo-packet, .route-packet { position: absolute; pointer-events: none; width: .5rem; height: .35rem; bottom: 0; left: 0; background: var(--green); opacity: 0; }
+.echo-packet { animation: echo-reply .8s linear 2 alternate; }
+.route.selected .route-packet { animation: echo-reply 1s ease-out; }
+.link-down .route-packet { background: var(--orange); animation: packet-drop .7s ease-out; }
+.link-down { border-color: #a87754; }
+.link-down strong, .rush-timer { color: var(--orange); }
+.boss-routes { margin-top: .85rem; }
+.ending:not([hidden]) .postcard-friend { animation: spawn-in .35s steps(4) var(--arrival) both; }
+@keyframes echo-reply { 0% { left: 0; opacity: 1; } 95% { opacity: 1; } 100% { left: calc(100% - .5rem); opacity: 0; } }
+@keyframes packet-drop { 0% { left: 0; opacity: 1; } 80% { left: 50%; opacity: 1; } 100% { left: 50%; opacity: 0; } }
+@keyframes spawn-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .echo-packet, .route.selected .route-packet, .link-down .route-packet, .ending:not([hidden]) .postcard-friend { animation: none; }
+}

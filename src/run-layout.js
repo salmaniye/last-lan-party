@@ -45,5 +45,10 @@ export function makeLayout(seed) {
     options: shuffle([fixed, `${wrongPrefix}.${fixOctet}`, `${prefix}.${hostOctet}`]),
     area: { target: `0.0.0.${targetArea}`, choices },
     routes,
+    boss: {
+      virtualIp: `198.18.${segment}.${hostOctet}`,
+      lanIp: `${prefix}.${hostOctet}`,
+      options: shuffle([`198.18.${segment}.${hostOctet}`, `${prefix}.${hostOctet}`, `198.18.${segment}.${friendOctet}`]),
+    },
   };
 }

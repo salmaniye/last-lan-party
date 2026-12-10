@@ -1,5 +1,5 @@
 import './style.css';
-import { begin, move, FUSES } from './campaign.js';
+import { begin, move, FUSES, RUSH_MS } from './campaign.js';
 import { chapters, routeCost } from './chapters.js';
 import { connectLeaderboard } from './leaderboard.js';
 
@@ -14,6 +14,8 @@ const board = connectLeaderboard(import.meta.env.VITE_SUPABASE_URL, import.meta.
 const seed = new URLSearchParams(location.search).get('seed');
 let state = begin(/^\d{1,10}$/.test(seed ?? '') && Number(seed) <= 0xffffffff ? Number(seed) : undefined);
 let run = 0;
+let rushDeadline = 0;
+let rushClock;
 
 function updateRun() {
   $('run-seed').textContent = `RUN #${state.seed}`;
@@ -86,9 +88,9 @@ function renderLink(cleared) {
   $('scene').append(link);
 }
 
-function routeCard(choice, finished) {
+function routeCard(choice, finished, down = false) {
   const card = finished ? text('div', '') : button('', { type: 'answer', id: choice.id });
-  card.className = `route${finished ? ' selected' : ''}`;
+  card.className = `route${finished ? ' selected' : ''}${down ? ' link-down' : ''}`;
   const path = text('span', '', 'route-path');
   choice.stops.forEach((stop, index) => {
     if (index) {
@@ -100,8 +102,57 @@ function routeCard(choice, finished) {
     }
     path.append(text('span', stop, 'route-stop'));
   });
-  card.append(text('strong', choice.label), path);
+  card.append(text('strong', `${choice.label}${down ? ' · link down' : ''}`), path);
+  if (down || finished) path.append(icon('route-packet'));
   return card;
+}
+
+function renderBoss(phase) {
+  const { virtualIp, lanIp } = state.layout.boss;
+  const window = text('div', '', 'buddy-window');
+  window.append(text('div', '●  Virtual LAN  /  summer_world', 'buddy-bar'));
+  const peers = text('ul', '', 'buddy-list');
+  for (const [name, status, color] of [
+    [`Host · virtual IP ${virtualIp}`, 'Direct tunnel', 'direct'],
+    ['blockkid_07', phase === 'outage' ? 'Tunnel interrupted' : 'Relayed tunnel', phase === 'outage' ? 'offline' : 'relayed'],
+  ]) {
+    const row = text('li', '', `buddy-row ${color}`);
+    row.append(icon('buddy-dot'), text('strong', name), text('span', status, 'label'));
+    peers.append(row);
+  }
+  const chat = phase === 'ping' ? '[blockkid_07] im in hamachi. can you see the world?'
+    : phase === 'join' ? '[blockkid_07] the server list is still empty'
+    : '[blockkid_07] you still never put a roof on this—  [connection lost]';
+  window.append(peers, text('p', chat, 'buddy-chat'));
+  $('scene').append(window);
+
+  if (phase === 'ping') {
+    $('step').textContent = '01 / PING IT!';
+    $('details').textContent = 'Check whether your friend can reach the host over the virtual LAN.';
+    actions.append(button('Send ping', { type: 'ping' }));
+  } else if (phase === 'join') {
+    $('step').textContent = '02 / JOIN BY IP!';
+    $('details').textContent = `The host’s home LAN IP is ${lanIp}. Which IP should your remote friend enter for Direct Connect?`;
+    const ping = text('div', '', 'ping-result');
+    ping.append(icon('echo-packet'), text('strong', 'Echo reply received'),
+      text('span', 'The host is reachable. That doesn’t prove the game port is open or that LAN discovery works.'));
+    $('scene').append(ping);
+    for (const address of state.layout.boss.options) actions.append(button(address, { type: 'join', address }));
+  } else {
+    $('step').textContent = '03 / REROUTE!';
+    $('details').textContent = 'Direct Connect worked, then the attic link dropped. Pick the lowest-total-cost path that’s still up.';
+    const routes = text('div', '', 'routes boss-routes');
+    routes.append(...state.layout.routes.map(choice => routeCard(choice, false, choice.id === 'attic')));
+    $('scene').append(routes);
+    if (!state.rushUsed) actions.append(button('Optional: 15-second rush (timeout burns a fuse)', { type: 'rush' }, true));
+    if (state.rushing) {
+      const timer = text('p', '', 'rush-timer label');
+      timer.id = 'rush-timer';
+      timer.setAttribute('role', 'timer');
+      timer.setAttribute('aria-live', 'off');
+      actions.append(timer);
+    }
+  }
 }
 
 function renderPhase() {
@@ -113,13 +164,14 @@ function renderPhase() {
   renderProgress();
   $('scene-label').textContent = chapter.scene;
   $('signal').textContent = failed ? 'Run lost' : level === 0 ? (cleared ? '3 / 3 connected' : '2 / 3 connected')
-    : level === 1 ? (cleared ? 'Neighbors' : 'Link pending') : finished ? 'World online' : '3 paths found';
+    : level === 1 ? (cleared ? 'Neighbors' : 'Link pending') : level === 2 ? (cleared ? 'Route found' : '3 paths found')
+    : finished ? 'World online' : phase === 'outage' ? 'Attic link down' : 'Virtual LAN online';
   $('chapter-title').textContent = chapter.title;
   $('story').textContent = chapter.story;
   $('scene').replaceChildren();
   actions.replaceChildren();
-  $('message').hidden = !cleared;
-  $('message').textContent = cleared ? chapter.message : '';
+  $('message').hidden = !cleared || !chapter.message;
+  $('message').textContent = cleared ? chapter.message ?? '' : '';
 
   if (!failed && level === 0) renderLan(cleared);
   if (!failed && level === 1) renderLink(cleared);
@@ -130,12 +182,15 @@ function renderPhase() {
   } else if (cleared) {
     $('step').textContent = `Chapter cleared · ${state.results[level]} / 100`;
     $('details').textContent = level === 0 ? `The replacement address is unused and on ${state.layout.prefix}.0/24.`
-      : `Both ends use area ID ${state.layout.area.target}. The routers can now exchange routes.`;
-    actions.append(button(`Continue to chapter ${level + 2}`, { type: 'next' }));
+      : level === 1 ? `Both ends use area ID ${state.layout.area.target}. The routers can now exchange routes.`
+      : `Lowest total cost: ${routeCost(state.route)}. The local crew is in. One more friend is trying to join over the virtual LAN.`;
+    actions.append(button(level === 2 ? 'Open the buddy list' : `Continue to chapter ${level + 2}`, { type: 'next' }));
   } else if (finished) {
     $('step').textContent = 'World server reached';
-    $('details').textContent = `The chosen path has the lowest total cost: ${state.route.costs.join(' + ')} = ${routeCost(state.route)}. Everyone meets at spawn.`;
+    $('details').textContent = `The new path has the lowest cost among working routes: ${state.route.costs.join(' + ')} = ${routeCost(state.route)}. Everyone meets at spawn.`;
     $('scene').append(routeCard(state.route, true));
+  } else if (level === 3) {
+    renderBoss(phase);
   } else if (phase === 'diagnose') {
     $('step').textContent = 'Pick the laptop to fix';
     $('details').textContent = 'Compare the three addresses with the host’s address.';
@@ -187,13 +242,33 @@ async function openScoreboard(forRun) {
     if (forRun === run && scoreStatus.textContent === 'Loading scores…') scoreStatus.textContent = 'Couldn’t load the shared scores.';
   }
 }
+function syncRushClock(wasRushing) {
+  if (state.phase !== 'outage' || !state.rushing) {
+    clearInterval(rushClock);
+    rushDeadline = 0;
+    return;
+  }
+  if (wasRushing) return;
+  rushDeadline = performance.now() + RUSH_MS;
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((rushDeadline - performance.now()) / 1000));
+    const timer = $('rush-timer');
+    if (timer && timer.textContent !== `${seconds}s left`) timer.textContent = `${seconds}s left`;
+    if (seconds === 0) dispatch({ type: 'timeout' });
+  };
+  rushClock = setInterval(tick, 100);
+  tick();
+}
 function dispatch(action) {
   const previous = state.phase;
+  const wasRushing = state.rushing;
+  if (action.type !== 'replay' && rushDeadline && performance.now() >= rushDeadline) action = { type: 'timeout' };
   state = move(state, action);
-  if (previous !== state.phase || action.type === 'replay') {
+  if (previous !== state.phase || wasRushing !== state.rushing || action.type === 'replay') {
     renderPhase();
     (state.phase === 'finished' ? $('memory-title') : $('step')).focus();
   }
+  syncRushClock(wasRushing);
   if (action.type === 'replay') {
     run++;
     form.reset();

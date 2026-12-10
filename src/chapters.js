@@ -31,6 +31,13 @@ export const chapters = [
       { id: 'attic', label: 'Via attic', stops: ['Spare room', 'Attic', 'World server'], costs: [4, 6] },
     ],
   },
+  {
+    title: 'CAN YOU SEE THE SERVER?',
+    topic: 'Tunnel boss',
+    scene: '04 / ONE LAST CONNECTION',
+    story: 'Your friend from across town is in the old virtual LAN. Their game’s server list is still empty.',
+    hint: 'Ignore the down link. Add the hop costs on each of the two working routes.',
+  },
 ];
 
 export const routeCost = ({ costs }) => costs.reduce((total, cost) => total + cost, 0);

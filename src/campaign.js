@@ -2,6 +2,7 @@ import { chapters, routeCost } from './chapters.js';
 import { makeLayout } from './run-layout.js';
 
 export const FUSES = 3;
+export const RUSH_MS = 15_000;
 export function begin(seed = Math.floor(Math.random() * 4294967296)) {
   seed >>>= 0;
   return { seed, layout: makeLayout(seed), fuses: FUSES, level: 0, phase: 'diagnose', results: [], hinted: false, feedback: '' };
@@ -19,13 +20,41 @@ export function move(state, action) {
   if (state.phase === 'failed' || state.phase === 'finished') return state;
   if (state.phase === 'cleared') {
     if (action.type !== 'next') return state;
-    return { ...state, level: state.level + 1, phase: 'question', hinted: false, feedback: '' };
+    const level = state.level + 1;
+    return { ...state, level, phase: level === 3 ? 'ping' : 'question', hinted: false, feedback: '' };
   }
   const { layout, level } = state;
+  if (state.phase === 'ping' && action.type === 'ping') {
+    return { ...state, phase: 'join', feedback: '' };
+  }
+  if (state.phase === 'join' && action.type === 'join' && layout.boss.options.includes(action.address)) {
+    if (action.address !== layout.boss.virtualIp) return mistake(state, action.address === layout.boss.lanIp
+      ? 'That’s the home LAN address. Use the host’s virtual LAN address from the buddy list.'
+      : 'That virtual address belongs to your friend, not the host.');
+    return { ...state, phase: 'outage', feedback: '' };
+  }
+  if (state.phase === 'outage') {
+    if (action.type === 'rush' && !state.rushUsed) return { ...state, rushing: true, rushUsed: true, feedback: '' };
+    if (action.type === 'timeout' && state.rushing) {
+      return mistake({ ...state, rushing: false }, 'Time’s up. If you have a fuse left, you can retry without the clock.');
+    }
+    if (action.type === 'answer') {
+      const choice = layout.routes.find(item => item.id === action.id);
+      if (!choice) return state;
+      if (choice.id === 'attic') return mistake(state, 'The attic link is down. Its cost no longer matters.');
+      const cost = routeCost(choice);
+      const available = layout.routes.filter(item => item.id !== 'attic');
+      if (cost !== Math.min(...available.map(routeCost))) return mistake(state, `That live path costs ${cost}. Another live path is cheaper.`);
+      const results = [...state.results, chapterScore(state)];
+      const score = Math.round(results.reduce((sum, points) => sum + points, 0) / results.length);
+      return { ...state, phase: 'finished', rushing: false, route: choice, results, score, feedback: '' };
+    }
+  }
   if (action.type === 'hint') {
     const feedback = level === 0
       ? `On this /24 LAN the first three numbers must match ${layout.prefix}. The last number can’t already be in use.`
-      : chapters[level].hint;
+      : state.phase === 'ping' ? 'Check whether the host replies before trying to join.'
+      : state.phase === 'join' ? 'Use the Host row’s virtual IP, not the address of your friend or the home LAN.' : chapters[level].hint;
     return { ...state, hinted: true, feedback };
   }
   if (state.phase === 'diagnose' && action.type === 'device') {
@@ -48,7 +77,5 @@ export function move(state, action) {
   if (!choice) return state;
   const cost = routeCost(choice);
   if (cost !== Math.min(...layout.routes.map(routeCost))) return mistake(state, `That path has cost ${cost}. Another path has a lower total.`);
-  const results = [...state.results, chapterScore(state)];
-  const score = Math.round(results.reduce((sum, points) => sum + points, 0) / chapters.length);
-  return { ...state, phase: 'finished', route: choice, results, score, feedback: '' };
+  return { ...clear(state), route: choice };
 }

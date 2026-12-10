@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A three-chapter networking puzzle about getting the old Minecraft crew back online.">
+  <meta name="description" content="A retro networking puzzle about getting the old Minecraft crew back online.">
   <meta name="theme-color" content="#141b17">
   <title>The Last LAN Party</title>
 </head>
@@ -21,7 +21,7 @@
         <p class="menu-objective">Get the old network back online and meet your friends at spawn.</p>
         <div class="actions menu-actions">
           <button type="button" class="button" id="start-game" hidden>Start LAN Party</button>
-          <span class="label">3 chapters · 3 fuses · No timer</span>
+          <span class="label">3 chapters + boss · 3 fuses · Optional timer</span>
         </div>
         <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse; hints only lower your score.</p>
       </div>
@@ -56,7 +56,7 @@
     </section>
     <section class="ending" id="ending" aria-labelledby="memory-title" hidden>
       <figure class="memory-art">
-        <svg viewBox="0 0 300 160" role="img" aria-label="A tiny dirt-block house with no roof, under a square orange sun" shape-rendering="crispEdges">
+        <svg viewBox="0 0 300 160" role="img" aria-label="Four friends reunited outside their roofless dirt house under a square orange sun" shape-rendering="crispEdges">
           <rect width="300" height="160" fill="#293d43"/>
           <path d="M0 93h22V81h28v12h16v13h28v15H0zm300-6h-46V73h-26v14h-18v13h-32v21h122z" fill="#476153"/>
           <path d="M22 27h28v5H22zm12-5h13v5H34zM166 22h25v4h-25z" fill="#8d9b89"/>
@@ -70,6 +70,18 @@
           <path d="M144 127h9v6h9v5h9v8h11v14h-44v-15h6z" fill="#a17d54"/>
           <path d="M118 96h10v8h-10zm60 0h10v8h-10z" fill="#efbd78"/>
           <path d="M29 117h3v-7h3v7h3v3h-9zm211 0h3v-6h3v6h3v3h-9z" fill="#abb877"/>
+          <g class="postcard-friend" transform="translate(60 118)" style="--arrival:0ms">
+            <path fill="#e3ad83" d="M0 0h8v8H0z"/><path fill="#67c7ad" d="M-2 8h12v8H-2z"/><path fill="#26343d" d="M0 16h3v6H0zm5 0h3v6H5z"/>
+          </g>
+          <g class="postcard-friend" transform="translate(103 124)" style="--arrival:180ms">
+            <path fill="#ac7354" d="M0 0h8v8H0z"/><path fill="#ee967f" d="M-2 8h12v8H-2z"/><path fill="#26343d" d="M0 16h3v6H0zm5 0h3v6H5z"/>
+          </g>
+          <g class="postcard-friend" transform="translate(201 124)" style="--arrival:360ms">
+            <path fill="#d69c73" d="M0 0h8v8H0z"/><path fill="#aa9aed" d="M-2 8h12v8H-2z"/><path fill="#26343d" d="M0 16h3v6H0zm5 0h3v6H5z"/>
+          </g>
+          <g class="postcard-friend" transform="translate(231 118)" style="--arrival:540ms">
+            <path fill="#f0bd98" d="M0 0h8v8H0z"/><path fill="#e0c169" d="M-2 8h12v8H-2z"/><path fill="#26343d" d="M0 16h3v6H0zm5 0h3v6H5z"/>
+          </g>
         </svg>
         <figcaption>WORLD 001 <span>·</span> SPAWN POINT</figcaption>
       </figure>
@@ -77,6 +89,7 @@
         <p class="eyebrow">CAMPAIGN COMPLETE · NEW MESSAGE</p>
         <h2 id="memory-title" tabindex="-1">The house with no roof.</h2>
         <blockquote>“We spent all night building that house. We never finished the roof.”</blockquote>
+        <p class="postcard-chat">[blockkid_07] same time tomorrow?</p>
         <p id="score" class="score"></p>
         <ul id="chapter-scores" class="chapter-scores" aria-label="Chapter scores"></ul>
         <button type="button" id="replay" class="button secondary">Roll a new run</button>
