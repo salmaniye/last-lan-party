@@ -5,6 +5,10 @@ import { routeCost } from '../src/chapters.js';
 
 const act = (s, type, fields) => move(s, { type, ...fields });
 const fix = s => act(act(s, 'device', { id: s.layout.brokenId }), 'address', { address: s.layout.fixed });
+const leaveRoom = (s, id = 'basement') => {
+  const room = act(act(s, 'next'), 'room', { id });
+  return act(act(room, 'room-answer', { value: room.layout.rooms[id].target }), 'next');
+};
 const answer = (s, id) => act(s, 'answer', { id });
 const correctArea = s => s.layout.area.choices.find(c => c.detail === s.layout.area.target);
 const sortedRoutes = s => [...s.layout.routes].sort((a,b) => routeCost(a) - routeCost(b));
@@ -23,12 +27,12 @@ test('subnet repair clears chapter one but cannot skip the campaign', () => {
   const cleared = act(wrong, 'address', { address: start.layout.fixed });
   assert.equal(cleared.phase, 'cleared');
   assert.equal(cleared.score, undefined);
-  assert.equal(act(cleared, 'next').level, 1);
+  assert.equal(leaveRoom(cleared).level, 1);
   assert.equal(act(cleared, 'next').fuses, 2);
 });
 
 test('the linked routers need matching area IDs', () => {
-  const start = act(fix(begin(81)), 'next');
+  const start = leaveRoom(fix(begin(81)));
   const other = start.layout.area.choices.find(c => c !== correctArea(start));
   const wrong = answer(start, other.id);
   assert.equal(wrong.phase, 'question');
@@ -42,7 +46,7 @@ test('the routing chapter selects minimum cumulative cost, not the fewest hops',
   let start = begin(0);
   for (let seed = 1; seed < 100 && sortedRoutes(start)[0].id === 'direct'; seed++) start = begin(seed);
   assert.notEqual(sortedRoutes(start)[0].id, 'direct');
-  const area = act(fix(start), 'next');
+  const area = leaveRoom(fix(start));
   const final = act(answer(area, correctArea(area).id), 'next');
   assert.equal(answer(final, 'unknown'), final);
   const wrong = answer(final, 'direct');
@@ -55,7 +59,7 @@ test('the routing chapter selects minimum cumulative cost, not the fewest hops',
 });
 
 test('the boss requires a ping before the virtual IP joins the friend', () => {
-  const area = act(fix(begin(42)), 'next');
+  const area = leaveRoom(fix(begin(42)));
   const boss = openBoss(act(answer(area, correctArea(area).id), 'next'));
   const { virtualIp, lanIp } = boss.layout.boss;
   assert.equal(act(boss, 'join', { address: virtualIp }), boss);
@@ -72,7 +76,7 @@ test('the attic outage excludes a down path even when it was the cheapest', () =
   let start = begin(0);
   for (let seed = 1; seed < 100 && sortedRoutes(start)[0].id !== 'attic'; seed++) start = begin(seed);
   assert.equal(sortedRoutes(start)[0].id, 'attic');
-  const area = act(fix(start), 'next');
+  const area = leaveRoom(fix(start));
   const outage = enterReroute(openBoss(act(answer(area, correctArea(area).id), 'next')));
   const wrong = answer(outage, 'attic');
   assert.equal(wrong.fuses, 2);
@@ -80,11 +84,11 @@ test('the attic outage excludes a down path even when it was the cheapest', () =
   const won = answer(wrong, availableRoute(wrong).id);
   assert.equal(won.phase, 'finished');
   assert.equal(won.route.id, availableRoute(wrong).id);
-  assert.equal(won.score, 100);
+  assert.equal(won.score, 50);
 });
 
 test('an optional rush can time out once and leaves an untimed retry', () => {
-  const area = act(fix(begin(42)), 'next');
+  const area = leaveRoom(fix(begin(42)));
   const outage = enterReroute(openBoss(act(answer(area, correctArea(area).id), 'next')));
   assert.equal(act(outage, 'timeout'), outage);
   const rush = act(outage, 'rush');
@@ -99,7 +103,7 @@ test('an optional rush can time out once and leaves an untimed retry', () => {
 
 test('hints cost 25 chapter points once per chapter; replay resets the run', () => {
   const hinted = act(act(begin(13), 'hint'), 'hint');
-  const area = act(fix(hinted), 'next');
+  const area = leaveRoom(fix(hinted));
   assert.equal(area.hinted, false);
   const helped = act(act(area, 'hint'), 'hint');
   assert.match(helped.feedback, /area ID/i);
@@ -110,4 +114,32 @@ test('hints cost 25 chapter points once per chapter; replay resets the run', () 
   assert.equal(solved.score, 88);
   assert.equal(act(solved, 'hint'), solved);
   assert.deepEqual(act(solved, 'replay'), begin(14));
+});
+
+test('choose exactly one room, recover its memory, then continue to OSPF', () => {
+  for (const id of ['basement', 'server']) {
+    const choose = act(fix(begin(24)), 'next');
+    assert.equal(choose.phase, 'room-select');
+    assert.equal(act(choose, 'next'), choose);
+    const room = act(choose, 'room', { id });
+    assert.equal(act(room, 'room', { id: 'other' }), room);
+    const { target, options, memory } = room.layout.rooms[id];
+    const wrong = act(room, 'room-answer', { value: options.find(item => item !== target) });
+    assert.equal(wrong.penalty, 50);
+    const solved = act(wrong, 'room-answer', { value: target });
+    assert.equal(solved.memory, memory);
+    assert.equal(act(solved, 'next').level, 1);
+  }
+});
+
+test('wrong answers subtract 50 each and final score cannot go below zero', () => {
+  const start = begin(41);
+  const wrong = act(start, 'device', { id: 'host' });
+  assert.equal(wrong.penalty, 50);
+  const twice = act(wrong, 'device', { id: 'host' });
+  assert.equal(twice.penalty, 100);
+  const area = leaveRoom(fix(act(twice, 'hint')), 'server');
+  const outage = enterReroute(openBoss(act(answer(area, correctArea(area).id), 'next')));
+  assert.equal(answer(outage, availableRoute(outage).id).score, 0);
+  assert.equal(act(twice, 'replay').penalty, 0);
 });

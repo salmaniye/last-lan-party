@@ -23,7 +23,12 @@
           <button type="button" class="button" id="start-game" hidden>Start LAN Party</button>
           <span class="label">3 chapters + boss · 3 fuses · Optional timer</span>
         </div>
-        <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse; hints only lower your score.</p>
+        <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse and cost 50 points; hints only lower your score.</p>
+        <details id="menu-board" class="menu-board" hidden>
+          <summary>View Leaderboard</summary>
+          <p id="menu-board-status" role="status"></p>
+          <ol id="menu-score-list" aria-label="Top five scores"></ol>
+        </details>
       </div>
       <svg class="terminal-art" viewBox="0 0 144 126" aria-hidden="true" shape-rendering="crispEdges">
         <path fill="#19221b" d="M20 11h104v83H20zM8 101h128v16H8z"/>
@@ -36,7 +41,7 @@
       </svg>
     </section>
     <section class="campaign" id="campaign" aria-label="Campaign progress" hidden>
-      <div class="run-bar label"><span id="run-seed"></span><span id="run-fuses" role="status"></span></div>
+      <div class="run-bar label"><span id="run-seed"></span><span id="run-penalty"></span><span id="run-fuses" role="status"></span></div>
       <ol id="chapters" class="chapters" role="list"></ol>
     </section>
     <section class="console" id="game-console" aria-labelledby="chapter-title" hidden>
@@ -90,6 +95,7 @@
         <h2 id="memory-title" tabindex="-1">The house with no roof.</h2>
         <blockquote>“We spent all night building that house. We never finished the roof.”</blockquote>
         <p class="postcard-chat">[blockkid_07] same time tomorrow?</p>
+        <p id="postcard-memory" class="postcard-chat"></p>
         <p id="score" class="score"></p>
         <ul id="chapter-scores" class="chapter-scores" aria-label="Chapter scores"></ul>
         <button type="button" id="replay" class="button secondary">Roll a new run</button>

@@ -2,24 +2,41 @@ import { chapters, routeCost } from './chapters.js';
 import { makeLayout } from './run-layout.js';
 
 export const FUSES = 3;
+export const WRONG_ANSWER_POINTS = 50;
 export const RUSH_MS = 15_000;
 export function begin(seed = Math.floor(Math.random() * 4294967296)) {
   seed >>>= 0;
-  return { seed, layout: makeLayout(seed), fuses: FUSES, level: 0, phase: 'diagnose', results: [], hinted: false, feedback: '' };
+  return { seed, layout: makeLayout(seed), fuses: FUSES, level: 0, phase: 'diagnose', results: [], penalty: 0, hinted: false, feedback: '' };
 }
 
 const chapterScore = state => state.hinted ? 75 : 100;
 const clear = state => ({ ...state, phase: 'cleared', results: [...state.results, chapterScore(state)], feedback: '' });
-function mistake(state, feedback) {
+function mistake(state, feedback, wrongAnswer = true) {
   const fuses = state.fuses - 1;
-  return { ...state, fuses, feedback, phase: fuses === 0 ? 'failed' : state.phase };
+  const penalty = state.penalty + (wrongAnswer ? WRONG_ANSWER_POINTS : 0);
+  return { ...state, fuses, penalty, feedback: wrongAnswer ? `${feedback} −${WRONG_ANSWER_POINTS} points.` : feedback,
+    phase: fuses === 0 ? 'failed' : state.phase };
 }
 
 export function move(state, action) {
   if (action.type === 'replay') return begin((state.seed + 1) >>> 0);
   if (state.phase === 'failed' || state.phase === 'finished') return state;
-  if (state.phase === 'cleared') {
+  if (state.phase === 'room-select') {
+    if (action.type === 'room' && Object.hasOwn(state.layout.rooms, action.id)) {
+      return { ...state, phase: 'room-puzzle', room: action.id, feedback: '' };
+    }
+    return state;
+  }
+  if (state.phase === 'room-puzzle') {
+    const room = state.layout.rooms[state.room];
+    if (action.type !== 'room-answer' || !room.options.includes(action.value)) return state;
+    if (action.value !== room.target) return mistake(state, state.room === 'basement'
+      ? 'The client port and host port are still in different VLANs.' : 'That A record doesn’t point to the host’s reachable IPv4 address.');
+    return { ...state, phase: 'room-cleared', memory: room.memory, feedback: '' };
+  }
+  if (state.phase === 'cleared' || state.phase === 'room-cleared') {
     if (action.type !== 'next') return state;
+    if (state.level === 0 && state.phase === 'cleared') return { ...state, phase: 'room-select', feedback: '' };
     const level = state.level + 1;
     return { ...state, level, phase: level === 3 ? 'ping' : 'question', hinted: false, feedback: '' };
   }
@@ -36,7 +53,7 @@ export function move(state, action) {
   if (state.phase === 'outage') {
     if (action.type === 'rush' && !state.rushUsed) return { ...state, rushing: true, rushUsed: true, feedback: '' };
     if (action.type === 'timeout' && state.rushing) {
-      return mistake({ ...state, rushing: false }, 'Time’s up. If you have a fuse left, you can retry without the clock.');
+      return mistake({ ...state, rushing: false }, 'Time’s up. If you have a fuse left, you can retry without the clock.', false);
     }
     if (action.type === 'answer') {
       const choice = layout.routes.find(item => item.id === action.id);
@@ -46,7 +63,7 @@ export function move(state, action) {
       const available = layout.routes.filter(item => item.id !== 'attic');
       if (cost !== Math.min(...available.map(routeCost))) return mistake(state, `That live path costs ${cost}. Another live path is cheaper.`);
       const results = [...state.results, chapterScore(state)];
-      const score = Math.round(results.reduce((sum, points) => sum + points, 0) / results.length);
+      const score = Math.max(0, Math.round(results.reduce((sum, points) => sum + points, 0) / results.length) - state.penalty);
       return { ...state, phase: 'finished', rushing: false, route: choice, results, score, feedback: '' };
     }
   }

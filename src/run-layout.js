@@ -35,8 +35,15 @@ export function makeLayout(seed) {
     const first = i === 0 ? total : 2 + pick(total - 3);
     return { ...route, costs: i === 0 ? [total] : [first, total - first] };
   }));
+  const vlan = (segment % 8 + 1) * 10;
+  const oldVlan = vlan + 10;
+  const oldAddress = `${prefix}.99`;
+  const rooms = {
+    basement: { target: vlan, oldVlan, options: shuffle([vlan, oldVlan, vlan + 20]), memory: 'The half-built roller coaster' },
+    server: { target: `${prefix}.${hostOctet}`, oldAddress, options: shuffle([`${prefix}.${hostOctet}`, oldAddress, `${prefix}.${friendOctet}`]), memory: 'The sign nobody will admit they wrote' },
+  };
   return {
-    prefix, brokenId, fixed,
+    rooms, prefix, brokenId, fixed,
     devices: shuffle([
       { id: 'host', name: 'Your laptop', address: `${prefix}.${hostOctet}` },
       { id: 'friend', name: 'Friend’s laptop', address: `${brokenId === 'friend' ? wrongPrefix : prefix}.${friendOctet}` },

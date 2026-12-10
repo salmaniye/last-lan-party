@@ -19,6 +19,7 @@ let rushClock;
 
 function updateRun() {
   $('run-seed').textContent = `RUN #${state.seed}`;
+  $('run-penalty').textContent = `WRONG ANSWER PENALTY: −${state.penalty} PTS`;
   const fuses = `FUSES ${state.fuses} / ${FUSES}`;
   if ($('run-fuses').textContent !== fuses) $('run-fuses').textContent = fuses;
   const url = new URL(location.href);
@@ -155,12 +156,53 @@ function renderBoss(phase) {
   }
 }
 
+function renderRoom() {
+  const { phase, room, layout, memory } = state;
+  $('scene-label').textContent = 'BONUS / THE OTHER WING';
+  $('signal').textContent = phase === 'room-cleared' ? 'Recovered' : 'Repair needed';
+  $('chapter-title').textContent = 'The other wing';
+  $('story').textContent = 'You hear someone yell up the stairs: “wait, my old build is still in there.”';
+  if (phase === 'room-select') {
+    $('step').textContent = 'Which room will you fix?';
+    $('details').textContent = 'Recover one piece of the old world this run.';
+    actions.append(button('Basement switch · VLANs', { type: 'room', id: 'basement' }),
+      button('Spare-room server · DNS', { type: 'room', id: 'server' }));
+    return;
+  }
+  const data = layout.rooms[room];
+  if (phase === 'room-cleared') {
+    $('step').textContent = `Recovered: ${memory}`;
+    $('details').textContent = room === 'basement' ? 'The two access ports are now on the same VLAN. Frames can pass between them.'
+      : 'The A record now resolves the old hostname to the host’s IPv4 address.';
+    const link = text('div', 'Client → Host · Connection restored', 'ping-result');
+    link.append(icon('echo-packet'));
+    $('scene').append(link);
+    actions.append(button('Continue to chapter 2', { type: 'next' }));
+    return;
+  }
+  const panel = text('div', '', 'buddy-window');
+  const clue = text('ul', '', 'buddy-list');
+  if (room === 'basement') {
+    $('step').textContent = 'Fix the basement VLAN';
+    $('details').textContent = 'Both laptops have valid IPs on the same subnet, but their access ports sit on different VLANs. Set the client port to the host port’s VLAN.';
+    clue.append(text('li', `Host port 01 · VLAN ${data.target}`, 'buddy-row'), text('li', `Client port 02 · VLAN ${data.oldVlan}`, 'buddy-row'));
+  } else {
+    $('step').textContent = 'Fix the spare-room DNS record';
+    $('details').textContent = 'Joining by IP works, but the old hostname points somewhere else. Set its A record to the host’s reachable address.';
+    clue.append(text('li', `Host IPv4 · ${data.target} · reachable`, 'buddy-row'), text('li', `summer.home.arpa · A ${data.oldAddress}`, 'buddy-row'));
+  }
+  panel.append(text('div', room === 'basement' ? 'SWITCH / ACCESS PORTS' : 'DNS / WORLD DIRECTORY', 'buddy-bar'), clue);
+  $('scene').append(panel);
+  for (const value of data.options) actions.append(button(room === 'basement' ? `VLAN ${value}` : `A ${value}`, { type: 'room-answer', value }));
+}
+
 function renderPhase() {
   const { level, phase, score } = state;
   const chapter = chapters[level];
   const cleared = phase === 'cleared';
   const finished = phase === 'finished';
   const failed = phase === 'failed';
+  const inRoom = phase.startsWith('room-');
   renderProgress();
   $('scene-label').textContent = chapter.scene;
   $('signal').textContent = failed ? 'Run lost' : level === 0 ? (cleared ? '3 / 3 connected' : '2 / 3 connected')
@@ -173,18 +215,20 @@ function renderPhase() {
   $('message').hidden = !cleared || !chapter.message;
   $('message').textContent = cleared ? chapter.message ?? '' : '';
 
-  if (!failed && level === 0) renderLan(cleared);
+  if (!failed && !inRoom && level === 0) renderLan(cleared);
   if (!failed && level === 1) renderLink(cleared);
   if (failed) {
     $('step').textContent = 'The network went dark';
     $('details').textContent = 'You used all three fuses. Start a new run for a different network.';
     actions.append(button('Roll a new run', { type: 'replay' }));
+  } else if (inRoom) {
+    renderRoom();
   } else if (cleared) {
     $('step').textContent = `Chapter cleared · ${state.results[level]} / 100`;
     $('details').textContent = level === 0 ? `The replacement address is unused and on ${state.layout.prefix}.0/24.`
       : level === 1 ? `Both ends use area ID ${state.layout.area.target}. The routers can now exchange routes.`
       : `Lowest total cost: ${routeCost(state.route)}. The local crew is in. One more friend is trying to join over the virtual LAN.`;
-    actions.append(button(level === 2 ? 'Open the buddy list' : `Continue to chapter ${level + 2}`, { type: 'next' }));
+    actions.append(button(level === 0 ? 'Explore the other wing' : level === 2 ? 'Open the buddy list' : `Continue to chapter ${level + 2}`, { type: 'next' }));
   } else if (finished) {
     $('step').textContent = 'World server reached';
     $('details').textContent = `The new path has the lowest cost among working routes: ${state.route.costs.join(' + ')} = ${routeCost(state.route)}. Everyone meets at spawn.`;
@@ -211,15 +255,18 @@ function renderPhase() {
       $('scene').append(routes);
     }
   }
-  if (!cleared && !finished && !failed) {
+  if (!inRoom && !cleared && !finished && !failed) {
     const hint = button('', { type: 'hint' }, true);
     hint.id = 'hint';
     actions.append(hint);
   }
   $('ending').hidden = !finished;
+  $('postcard-memory').textContent = finished ? `RECOVERED FROM WORLD 001 · ${state.memory}` : '';
   $('score').textContent = finished ? `CAMPAIGN SCORE · ${score} / 100` : '';
-  $('chapter-scores').replaceChildren(...(finished ? state.results.map((points, index) =>
-    text('li', `${chapters[index].topic}: ${points} / 100`)) : []));
+  $('chapter-scores').replaceChildren(...(finished ? [
+    ...state.results.map((points, index) => text('li', `${chapters[index].topic}: ${points} / 100`)),
+    text('li', `Wrong answer penalty: −${state.penalty} points`),
+  ] : []));
   $('leaderboard').hidden = !finished || !board;
 }
 
@@ -307,6 +354,28 @@ form.addEventListener('submit', async event => {
 });
 $('replay').addEventListener('click', () => dispatch({ type: 'replay' }));
 const start = $('start-game');
+const menuBoard = $('menu-board');
+if (board) {
+  menuBoard.hidden = false;
+  let loading = false;
+  menuBoard.addEventListener('toggle', async () => {
+    if (!menuBoard.open || loading) return;
+    loading = true;
+    const status = $('menu-board-status');
+    const list = $('menu-score-list');
+    list.replaceChildren();
+    status.textContent = 'Loading scores…';
+    try {
+      const rows = await board.list();
+      list.replaceChildren(...rows.map(row => text('li', `${row.nickname} · ${row.score}`)));
+      status.textContent = rows.length ? '' : 'No scores yet. Finish a run to leave the first one.';
+    } catch {
+      status.textContent = 'Couldn’t load scores. Close and reopen to try again.';
+    } finally {
+      loading = false;
+    }
+  });
+}
 start.addEventListener('click', () => {
   updateRun();
   renderPhase();
