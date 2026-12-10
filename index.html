@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A one-minute browser puzzle about getting the old crew back online.">
+  <meta name="theme-color" content="#141b17">
+  <title>The Last LAN Party</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <span>LAN PARTY <b>//</b> RECONNECT</span>
+      <span>SAVE FILE 001</span>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">ONE WORLD. ONE LAST PLAYER.</p>
+      <h1>The Last<br>LAN Party<span>.</span></h1>
+      <p class="lede">You found the old Minecraft world you built with your cousins. Everyone can see it on the local network, except one.</p>
+    </section>
+    <section class="console" aria-labelledby="step">
+      <div class="console-head"><span>LOCAL NETWORK</span><span id="signal">2 / 3 CONNECTED</span></div>
+      <div id="devices" class="devices"></div>
+      <div class="console-body">
+        <h2 id="step" tabindex="-1"></h2>
+        <p id="details"></p>
+        <div id="actions" class="actions"></div>
+        <p id="feedback" class="feedback" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+    <section class="ending" id="ending" aria-labelledby="memory-title" hidden>
+      <figure class="memory-art">
+        <svg viewBox="0 0 300 160" role="img" aria-label="A tiny dirt-block house with no roof, under a square orange sun" shape-rendering="crispEdges">
+          <rect width="300" height="160" fill="#293d43"/>
+          <path d="M0 93h22V81h28v12h16v13h28v15H0zm300-6h-46V73h-26v14h-18v13h-32v21h122z" fill="#476153"/>
+          <path d="M22 27h28v5H22zm12-5h13v5H34zM166 22h25v4h-25z" fill="#8d9b89"/>
+          <rect x="224" y="36" width="26" height="26" fill="#f4b96c"/>
+          <rect y="119" width="300" height="41" fill="#594438"/>
+          <path d="M0 119h300v8h-49v5h-27v-5h-22v4h-43v-3h-51v4H73v-4H43v3H0z" fill="#759260"/>
+          <path d="M77 91h34v-8h13v8h54v-8h13v8h22v34H77z" fill="#9d6844"/>
+          <path d="M77 104h136v4H77zm0 15h136v4H77z" fill="#7d5037"/>
+          <path d="M101 91h4v13h-4zm51 0h4v13h-4zm39 0h4v13h-4zm-67 17h4v12h-4zm49 0h4v12h-4z" fill="#7d5037"/>
+          <path d="M140 105h17v22h-17z" fill="#29322a"/>
+          <path d="M144 127h9v6h9v5h9v8h11v14h-44v-15h6z" fill="#a17d54"/>
+          <path d="M118 96h10v8h-10zm60 0h10v8h-10z" fill="#efbd78"/>
+          <path d="M29 117h3v-7h3v7h3v3h-9zm211 0h3v-6h3v6h3v3h-9z" fill="#abb877"/>
+        </svg>
+        <figcaption>WORLD 001 <span>·</span> SPAWN POINT</figcaption>
+      </figure>
+      <div class="memory-copy">
+        <p class="eyebrow">NEW MESSAGE · COUSIN</p>
+        <h2 id="memory-title" tabindex="-1">The house with no roof.</h2>
+        <blockquote>“We spent all night building that house. We never finished the roof.”</blockquote>
+        <p id="score" class="score"></p>
+        <button type="button" id="replay" class="button secondary">Play again</button>
+      </div>
+    </section>
+    <section class="leaderboard" id="leaderboard" aria-labelledby="leaderboard-title" hidden>
+      <h2 id="leaderboard-title">Guest book</h2>
+      <p>Leave a nickname with your score. Demo scores are unverified.</p>
+      <form id="score-form">
+        <label for="nickname">Nickname</label>
+        <div class="score-fields">
+          <input id="nickname" name="nickname" maxlength="20" pattern="[A-Za-z0-9_\-]{1,20}" title="1–20 letters, numbers, underscores or hyphens" autocomplete="off" required>
+          <button class="button" type="submit">Save score</button>
+        </div>
+      </form>
+      <p id="score-status" role="status"></p>
+      <ol id="score-list" aria-label="Top five scores"></ol>
+    </section>
+    <footer>One fictional LAN. No actual network settings are changed.</footer>
+    <noscript>This puzzle needs JavaScript to run.</noscript>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
