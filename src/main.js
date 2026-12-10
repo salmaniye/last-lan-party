@@ -1,5 +1,6 @@
 import './style.css';
-import { begin, devices, move, options } from './puzzle.js';
+import { begin, move, FUSES } from './campaign.js';
+import { chapters, routeCost } from './chapters.js';
 import { connectLeaderboard } from './leaderboard.js';
 
 const $ = id => document.getElementById(id);
@@ -10,8 +11,20 @@ const submit = form.querySelector('button');
 const scoreStatus = $('score-status');
 const scores = $('score-list');
 const board = connectLeaderboard(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
-let state = begin();
+const seed = new URLSearchParams(location.search).get('seed');
+let state = begin(/^\d{1,10}$/.test(seed ?? '') && Number(seed) <= 0xffffffff ? Number(seed) : undefined);
 let run = 0;
+
+function updateRun() {
+  $('run-seed').textContent = `RUN #${state.seed}`;
+  const fuses = `FUSES ${state.fuses} / ${FUSES}`;
+  if ($('run-fuses').textContent !== fuses) $('run-fuses').textContent = fuses;
+  const url = new URL(location.href);
+  if (url.searchParams.get('seed') !== String(state.seed)) {
+    url.searchParams.set('seed', state.seed);
+    history.replaceState(null, '', url);
+  }
+}
 
 function text(tag, value, cls) {
   const element = document.createElement(tag);
@@ -25,40 +38,140 @@ function button(label, action, secondary = false) {
   element.addEventListener('click', () => dispatch(action));
   return element;
 }
-function renderPhase() {
-  const { phase, address, score } = state;
-  const joined = phase === 'joined';
-  $('signal').textContent = joined ? '3 / 3 CONNECTED' : '2 / 3 CONNECTED';
-  $('devices').replaceChildren(...devices.map(device => {
-    const cousin = device.id === 'cousin';
-    const clickable = phase === 'diagnose';
-    const tile = document.createElement(clickable ? 'button' : 'div');
-    tile.className = `device${cousin && !joined ? ' offline' : ''}${cousin && phase === 'repair' ? ' selected' : ''}`;
-    if (clickable) {
-      tile.type = 'button';
-      tile.addEventListener('click', () => dispatch({ type: 'device', id: device.id }));
-    }
-    tile.append(text('span', device.name, 'device-name'),
-      text('span', `${cousin && joined ? address : device.address}/24`, 'device-address'),
-      text('span', cousin && joined ? 'Joined' : device.status, 'device-status'));
+function icon(cls) {
+  const element = text('span', '', cls);
+  element.setAttribute('aria-hidden', 'true');
+  return element;
+}
+function renderProgress() {
+  const items = chapters.map((chapter, index) => {
+    const cleared = index < state.results.length;
+    const current = index === state.level && state.phase !== 'finished';
+    const item = text('li', '', cleared ? 'chapter cleared' : current ? 'chapter current' : 'chapter');
+    if (current) item.setAttribute('aria-current', 'step');
+    item.append(text('span', `0${index + 1} / ${cleared ? 'Cleared' : current ? 'In play' : 'Locked'}`, 'label'),
+      text('strong', chapter.topic));
+    return item;
+  });
+  $('chapters').replaceChildren(...items);
+}
+
+function renderLan(cleared) {
+  const tiles = state.layout.devices.map(device => {
+    const broken = device.id === state.layout.brokenId;
+    const tile = state.phase === 'diagnose'
+      ? button('', { type: 'device', id: device.id }) : text('div', '');
+    tile.className = `device${broken && state.phase === 'repair' ? ' offline selected' : ''}`;
+    tile.append(icon('laptop-icon'), text('span', device.name),
+      text('span', `${broken && cleared ? state.address : device.address}/24`, 'data'),
+      text('span', device.id === 'host' ? 'Hosting' : cleared ? 'Joined' : broken && state.phase === 'repair' ? 'Can’t join' : 'Client', 'device-status'));
     return tile;
-  }));
+  });
+  const network = text('div', '', 'devices');
+  network.append(...tiles);
+  $('scene').append(network);
+}
+
+function renderLink(cleared) {
+  const area = state.layout.area.target;
+  const link = text('div', '', 'router-link');
+  function router(name, area) {
+    const tile = text('div', '', 'device router');
+    tile.append(icon('router-icon'), text('strong', name), text('span', area, 'data'));
+    return tile;
+  }
+  link.append(router('Spare-room router', `Area ID ${area}`),
+    text('span', 'Direct link', 'cable label'),
+    router('Attic router', cleared ? `Area ID ${area}` : 'Area not set'));
+  $('scene').append(link);
+}
+
+function routeCard(choice, finished) {
+  const card = finished ? text('div', '') : button('', { type: 'answer', id: choice.id });
+  card.className = `route${finished ? ' selected' : ''}`;
+  const path = text('span', '', 'route-path');
+  choice.stops.forEach((stop, index) => {
+    if (index) {
+      const cost = text('span', '', 'route-cost');
+      const value = text('span', String(choice.costs[index - 1]));
+      value.setAttribute('aria-hidden', 'true');
+      cost.append(text('span', `Cost ${choice.costs[index - 1]}`, 'sr-only'), value);
+      path.append(cost);
+    }
+    path.append(text('span', stop, 'route-stop'));
+  });
+  card.append(text('strong', choice.label), path);
+  return card;
+}
+
+function renderPhase() {
+  const { level, phase, score } = state;
+  const chapter = chapters[level];
+  const cleared = phase === 'cleared';
+  const finished = phase === 'finished';
+  const failed = phase === 'failed';
+  renderProgress();
+  $('scene-label').textContent = chapter.scene;
+  $('signal').textContent = failed ? 'Run lost' : level === 0 ? (cleared ? '3 / 3 connected' : '2 / 3 connected')
+    : level === 1 ? (cleared ? 'Neighbors' : 'Link pending') : finished ? 'World online' : '3 paths found';
+  $('chapter-title').textContent = chapter.title;
+  $('story').textContent = chapter.story;
+  $('scene').replaceChildren();
   actions.replaceChildren();
-  if (phase === 'diagnose') {
-    $('step').textContent = '01 / Pick the laptop to fix';
+  $('message').hidden = !cleared;
+  $('message').textContent = cleared ? chapter.message : '';
+
+  if (!failed && level === 0) renderLan(cleared);
+  if (!failed && level === 1) renderLink(cleared);
+  if (failed) {
+    $('step').textContent = 'The network went dark';
+    $('details').textContent = 'You used all three fuses. Start a new run for a different network.';
+    actions.append(button('Roll a new run', { type: 'replay' }));
+  } else if (cleared) {
+    $('step').textContent = `Chapter cleared · ${state.results[level]} / 100`;
+    $('details').textContent = level === 0 ? `The replacement address is unused and on ${state.layout.prefix}.0/24.`
+      : `Both ends use area ID ${state.layout.area.target}. The routers can now exchange routes.`;
+    actions.append(button(`Continue to chapter ${level + 2}`, { type: 'next' }));
+  } else if (finished) {
+    $('step').textContent = 'World server reached';
+    $('details').textContent = `The chosen path has the lowest total cost: ${state.route.costs.join(' + ')} = ${routeCost(state.route)}. Everyone meets at spawn.`;
+    $('scene').append(routeCard(state.route, true));
+  } else if (phase === 'diagnose') {
+    $('step').textContent = 'Pick the laptop to fix';
     $('details').textContent = 'Compare the three addresses with the host’s address.';
   } else if (phase === 'repair') {
-    $('step').textContent = '02 / Choose a replacement IP';
+    $('step').textContent = 'Choose a replacement IP';
     $('details').textContent = 'Pick an unused address on the same subnet as your laptop.';
-    for (const option of options) actions.append(button(option, { type: 'address', address: option }));
+    for (const address of state.layout.options) actions.append(button(address, { type: 'address', address }));
   } else {
-    $('step').textContent = 'All players joined';
-    $('details').textContent = 'Your cousin’s new address is on the same subnet as the host: 192.168.1.0/24.';
+    $('step').textContent = chapter.prompt;
+    $('details').textContent = chapter.details;
+    if (level === 1) {
+      for (const { id, label, detail } of state.layout.area.choices) {
+        actions.append(button(`${label} · ${detail}`, { type: 'answer', id }));
+      }
+    } else {
+      const routes = text('div', '', 'routes');
+      routes.append(...state.layout.routes.map(choice => routeCard(choice, false)));
+      $('scene').append(routes);
+    }
   }
-  if (!joined) actions.append(button('Hint (−25 points)', { type: 'hint' }, true));
-  $('ending').hidden = !joined;
-  $('score').textContent = joined ? `SCORE · ${score} / 100` : '';
-  $('leaderboard').hidden = !joined || !board;
+  if (!cleared && !finished && !failed) {
+    const hint = button('', { type: 'hint' }, true);
+    hint.id = 'hint';
+    actions.append(hint);
+  }
+  $('ending').hidden = !finished;
+  $('score').textContent = finished ? `CAMPAIGN SCORE · ${score} / 100` : '';
+  $('chapter-scores').replaceChildren(...(finished ? state.results.map((points, index) =>
+    text('li', `${chapters[index].topic}: ${points} / 100`)) : []));
+  $('leaderboard').hidden = !finished || !board;
+}
+
+function renderFeedback() {
+  const hint = $('hint');
+  if (hint) hint.textContent = state.hinted ? 'Show hint again' : 'Hint (−25 chapter points)';
+  if ($('feedback').textContent !== state.feedback) $('feedback').textContent = state.feedback;
 }
 
 async function refreshScores(forRun) {
@@ -77,9 +190,9 @@ async function openScoreboard(forRun) {
 function dispatch(action) {
   const previous = state.phase;
   state = move(state, action);
-  if (previous !== state.phase) {
+  if (previous !== state.phase || action.type === 'replay') {
     renderPhase();
-    (state.phase === 'joined' ? $('memory-title') : $('step')).focus();
+    (state.phase === 'finished' ? $('memory-title') : $('step')).focus();
   }
   if (action.type === 'replay') {
     run++;
@@ -87,15 +200,16 @@ function dispatch(action) {
     nickname.disabled = submit.disabled = false;
     scores.replaceChildren();
     scoreStatus.textContent = '';
-  } else if (previous !== 'joined' && state.phase === 'joined' && board) {
+  } else if (previous !== 'finished' && state.phase === 'finished' && board) {
     void openScoreboard(run);
   }
-  $('feedback').textContent = state.feedback;
+  updateRun();
+  renderFeedback();
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (!board || state.phase !== 'joined' || submit.disabled || !form.reportValidity()) return;
+  if (!board || state.phase !== 'finished' || submit.disabled || !form.reportValidity()) return;
   const forRun = run;
   nickname.disabled = submit.disabled = true;
   scoreStatus.textContent = 'Saving…';
@@ -117,4 +231,14 @@ form.addEventListener('submit', async event => {
   }
 });
 $('replay').addEventListener('click', () => dispatch({ type: 'replay' }));
-renderPhase();
+const start = $('start-game');
+start.addEventListener('click', () => {
+  updateRun();
+  renderPhase();
+  renderFeedback();
+  $('start-menu').hidden = true;
+  $('campaign').hidden = false;
+  $('game-console').hidden = false;
+  $('step').focus();
+}, { once: true });
+start.hidden = false;

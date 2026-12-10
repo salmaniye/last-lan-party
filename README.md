@@ -1,6 +1,8 @@
 # The Last LAN Party
 
-A one-screen networking puzzle about finding an old Minecraft world and getting your cousin back online. The IP addresses are fictional and the artwork is original. No Minecraft installation is required.
+A three-chapter browser campaign about getting the old Minecraft crew back online. Repair a laptop’s IPv4 subnet, match OSPF area IDs on a shared link, and choose the route with the lowest total cost. The network is fictional, the OSPF puzzles simplify the protocol, and no Minecraft installation is required.
+
+Each run generates new addresses, OSPF area IDs, and route costs. You have three fuses shared across the campaign; an incorrect choice burns one, and the third ends the run. Hints cost 25 chapter points once per chapter but do not burn a fuse. Your final score is the rounded average (out of 100). Roll a new run after winning or losing; share the URL with its `seed` to let someone try the same network from the start.
 
 ## Play locally
 

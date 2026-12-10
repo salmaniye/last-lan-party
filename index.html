@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A one-minute browser puzzle about getting the old crew back online.">
+  <meta name="description" content="A three-chapter networking puzzle about getting the old Minecraft crew back online.">
   <meta name="theme-color" content="#141b17">
   <title>The Last LAN Party</title>
 </head>
@@ -13,17 +13,43 @@
       <span>LAN PARTY <b>//</b> RECONNECT</span>
       <span>SAVE FILE 001</span>
     </header>
-    <section class="intro">
-      <p class="eyebrow">ONE WORLD. ONE LAST PLAYER.</p>
-      <h1>The Last<br>LAN Party<span>.</span></h1>
-      <p class="lede">You found the old Minecraft world you built with your cousins. Everyone can see it on the local network, except one.</p>
+    <section class="intro" id="start-menu" aria-labelledby="game-title">
+      <div>
+        <p class="eyebrow">SAVE FILE FOUND · ONE LAST LAN PARTY</p>
+        <h1 id="game-title">The Last<br>LAN Party<span>.</span></h1>
+        <p class="lede">Years ago, you and your friends spent a whole summer in one Minecraft world. Tonight, you found the old save and got everyone back in the same house. The world still loads. The network doesn’t.</p>
+        <p class="menu-objective">Get the old network back online and meet your friends at spawn.</p>
+        <div class="actions menu-actions">
+          <button type="button" class="button" id="start-game" hidden>Start LAN Party</button>
+          <span class="label">3 chapters · 3 fuses · No timer</span>
+        </div>
+        <p class="menu-rules">Every run rewires the network. Wrong answers burn a fuse; hints only lower your score.</p>
+      </div>
+      <svg class="terminal-art" viewBox="0 0 144 126" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="#19221b" d="M20 11h104v83H20zM8 101h128v16H8z"/>
+        <path fill="#425244" d="M25 16h94v73H25zM13 101h118v11H13z"/>
+        <path fill="#141b17" d="M34 25h76v49H34zM56 89h32v12H56zM32 105h80v3H32z"/>
+        <path fill="#293927" d="M37 28h70v43H37z"/>
+        <path fill="#759260" d="M42 57h10v-8h8v-7h10v7h9v8h23v9H42z"/>
+        <path fill="#bde388" d="M42 59h60v4H42zM46 34h3v3h-3zM79 81h5v4h-5z"/>
+        <path fill="#f7bd80" d="M85 36h10v10H85zM90 81h5v4h-5z"/>
+      </svg>
     </section>
-    <section class="console" aria-labelledby="step">
-      <div class="console-head"><span>LOCAL NETWORK</span><span id="signal">2 / 3 CONNECTED</span></div>
-      <div id="devices" class="devices"></div>
+    <section class="campaign" id="campaign" aria-label="Campaign progress" hidden>
+      <div class="run-bar label"><span id="run-seed"></span><span id="run-fuses" role="status"></span></div>
+      <ol id="chapters" class="chapters" role="list"></ol>
+    </section>
+    <section class="console" id="game-console" aria-labelledby="chapter-title" hidden>
+      <div class="console-head"><span id="scene-label"></span><span id="signal"></span></div>
+      <div class="chapter-intro">
+        <h2 id="chapter-title"></h2>
+        <p id="story"></p>
+      </div>
       <div class="console-body">
-        <h2 id="step" tabindex="-1"></h2>
+        <h3 id="step" tabindex="-1"></h3>
         <p id="details"></p>
+        <div id="scene"></div>
+        <p id="message" class="message" hidden></p>
         <div id="actions" class="actions"></div>
         <p id="feedback" class="feedback" role="status" aria-atomic="true"></p>
       </div>
@@ -48,16 +74,17 @@
         <figcaption>WORLD 001 <span>·</span> SPAWN POINT</figcaption>
       </figure>
       <div class="memory-copy">
-        <p class="eyebrow">NEW MESSAGE · COUSIN</p>
+        <p class="eyebrow">CAMPAIGN COMPLETE · NEW MESSAGE</p>
         <h2 id="memory-title" tabindex="-1">The house with no roof.</h2>
         <blockquote>“We spent all night building that house. We never finished the roof.”</blockquote>
         <p id="score" class="score"></p>
-        <button type="button" id="replay" class="button secondary">Play again</button>
+        <ul id="chapter-scores" class="chapter-scores" aria-label="Chapter scores"></ul>
+        <button type="button" id="replay" class="button secondary">Roll a new run</button>
       </div>
     </section>
     <section class="leaderboard" id="leaderboard" aria-labelledby="leaderboard-title" hidden>
       <h2 id="leaderboard-title">Guest book</h2>
-      <p>Leave a nickname with your score. Demo scores are unverified.</p>
+      <p>Leave a nickname with your campaign score. Scores are unverified and may include earlier versions of the game.</p>
       <form id="score-form">
         <label for="nickname">Nickname</label>
         <div class="score-fields">
