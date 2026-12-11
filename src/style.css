@@ -95,6 +95,26 @@ button.route:hover { border-color: var(--green); background: #2d3c29; }
 @keyframes echo-reply { 0% { left: 0; opacity: 1; } 95% { opacity: 1; } 100% { left: calc(100% - .5rem); opacity: 0; } }
 @keyframes packet-drop { 0% { left: 0; opacity: 1; } 80% { left: 50%; opacity: 1; } 100% { left: 50%; opacity: 0; } }
 @keyframes spawn-in { from { opacity: 0; } to { opacity: 1; } }
+/* Brief feedback without delaying controls or clues. */
+@media (prefers-reduced-motion: no-preference) {
+  .intro h1 { animation: terminal-boot .42s ease-out; }
+  .terminal-art { animation: terminal-boot .55s .1s both; }
+  .terminal-art path:nth-last-child(-n+2) { animation: crt-signal .55s .22s both; }
+  #game-console:not([hidden]), #ending:not([hidden]), #leaderboard:not([hidden]) { animation: panel-arrival .32s ease-out; }
+  .chapter.current { animation: progress-signal .42s ease-out; }
+  .device, .routes > .route, .buddy-window, .ping-result { animation: tile-arrival .26s ease-out; }
+  .devices > :nth-child(2), .routes > :nth-child(2) { animation-delay: 45ms; }
+  .devices > :nth-child(3), .routes > :nth-child(3) { animation-delay: 90ms; }
+  .buddy-dot { animation: crt-signal .44s ease-out; }
+  .menu-board[open] ol, .postcard-chat { animation: tile-arrival .32s ease-out; }
+  .button, button.device, button.route { transition: border-color .15s, background-color .15s, transform .12s; }
+  .button:active:not(:disabled), button.device:active, button.route:active { transform: translateY(2px); }
+}
+@keyframes terminal-boot { from { opacity: .45; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes crt-signal { 0% { opacity: .45; } 45% { opacity: .7; } 100% { opacity: 1; } }
+@keyframes panel-arrival { from { opacity: .7; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes tile-arrival { from { opacity: .65; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes progress-signal { 0% { box-shadow: inset 0 3px var(--green), 0 0 .6rem #bde35566; } 100% { box-shadow: inset 0 3px var(--green); } }
 @media (prefers-reduced-motion: reduce) {
   .echo-packet, .route.selected .route-packet, .link-down .route-packet, .ending:not([hidden]) .postcard-friend { animation: none; }
 }

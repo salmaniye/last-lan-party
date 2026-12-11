@@ -322,9 +322,17 @@ function syncRushClock(wasRushing) {
   rushClock = setInterval(tick, 100);
   tick();
 }
+function pulse(id, keyframes) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const element = $(id);
+  for (const animation of element.getAnimations()) animation.cancel();
+  element.animate(keyframes, { duration: 340, easing: 'ease-out' });
+}
 function dispatch(action) {
   const previous = state.phase;
   const wasRushing = state.rushing;
+  const previousFuses = state.fuses;
+  const previousTimePenalty = state.timePenalty;
   if (action.type !== 'replay' && rushDeadline && performance.now() >= rushDeadline) action = { type: 'timeout' };
   state = move(state, { ...action, elapsedMs: performance.now() - answerStarted });
   if (previous !== state.phase || action.type === 'replay') syncAnswerClock();
@@ -344,6 +352,13 @@ function dispatch(action) {
   }
   updateRun();
   renderFeedback();
+  if (state.fuses < previousFuses) {
+    pulse('run-fuses', [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)', color: '#f7bd80' },
+      { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }]);
+    pulse('feedback', [{ opacity: .55, transform: 'translateX(-3px)' }, { opacity: 1, transform: 'translateX(0)' }]);
+  } else if (state.timePenalty > previousTimePenalty && !answerTimer.hidden) {
+    pulse('answer-timer', [{ color: '#f7bd80' }, { color: 'inherit' }]);
+  }
 }
 
 form.addEventListener('submit', async event => {

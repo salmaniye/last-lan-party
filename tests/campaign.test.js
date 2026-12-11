@@ -149,8 +149,9 @@ test('a slow correct answer costs points, but a wrong answer does not double-cha
   const wrong = act(start, 'device', { id: 'host', elapsedMs: 30_000 });
   assert.equal(wrong.penalty, 50);
   assert.equal(wrong.timePenalty, 0);
-  assert.equal(act(start, 'device', { id: start.layout.brokenId, elapsedMs: 9_999 }).timePenalty, 0);
-  const slower = act(start, 'device', { id: start.layout.brokenId, elapsedMs: 15_000 });
+  assert.equal(act(start, 'device', { id: start.layout.brokenId, elapsedMs: 4_999 }).timePenalty, 0);
+  assert.equal(act(start, 'device', { id: start.layout.brokenId, elapsedMs: 5_000 }).timePenalty, 1);
+  const slower = act(start, 'device', { id: start.layout.brokenId, elapsedMs: 10_000 });
   assert.equal(slower.timePenalty, 2);
   assert.equal(act(slower, 'address', { address: start.layout.fixed, elapsedMs: 70_000 }).timePenalty, 7);
   assert.equal(act(slower, 'replay').timePenalty, 0);
@@ -159,7 +160,7 @@ test('a slow correct answer costs points, but a wrong answer does not double-cha
 test('the final correct answer includes its own time penalty in the saved score', () => {
   const area = leaveRoom(fix(begin(41)));
   const outage = enterReroute(openBoss(act(answer(area, correctArea(area).id), 'next')));
-  const won = act(outage, 'answer', { id: availableRoute(outage).id, elapsedMs: 20_000 });
+  const won = act(outage, 'answer', { id: availableRoute(outage).id, elapsedMs: 15_000 });
   assert.equal(won.timePenalty, 3);
   assert.equal(won.score, 97);
 });

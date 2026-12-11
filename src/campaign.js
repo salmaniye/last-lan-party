@@ -20,7 +20,7 @@ function mistake(state, feedback, wrongAnswer = true) {
 
 export const isAnswerPhase = phase => ['diagnose', 'repair', 'room-puzzle', 'question', 'join', 'outage'].includes(phase);
 export function answerTimePenalty(ms) {
-  return Number.isFinite(ms) ? Math.min(5, Math.max(0, Math.floor((ms - 5_000) / 5_000))) : 0;
+  return Number.isFinite(ms) ? Math.min(5, Math.max(0, Math.floor(ms / 5_000))) : 0;
 }
 
 export function move(state, action) {
